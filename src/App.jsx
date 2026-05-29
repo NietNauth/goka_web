@@ -23,6 +23,9 @@ import NotFound from './pages/NotFound.jsx';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
+// PWA Update Prompt
+import ReloadPrompt from './components/ReloadPrompt.jsx';
+
 function App() {
   return (
     <BrowserRouter>
@@ -58,6 +61,9 @@ function App() {
 
         {/* Global styled message notifier alert */}
         <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} newestOnTop />
+        
+        {/* PWA Updates and Offline prompt */}
+        <ReloadPrompt />
       </AuthProvider>
     </BrowserRouter>
   );

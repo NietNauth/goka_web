@@ -1,3 +1,8 @@
+/* Import swiper core styles directly in case of compilation warnings */
+@import 'swiper/css';
+@import 'swiper/css/navigation';
+@import 'swiper/css/pagination';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -21,11 +26,6 @@
 ::-webkit-scrollbar-thumb {
   @apply bg-slate-200 rounded-full hover:bg-slate-300;
 }
-
-/* Import swiper core styles directly in case of compilation warnings */
-@import 'swiper/css';
-@import 'swiper/css/navigation';
-@import 'swiper/css/pagination';
 
 /* Swiper custom overrides */
 .swiper-pagination-bullet-active {

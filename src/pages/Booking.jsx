@@ -6,7 +6,7 @@ import paymentService from '../services/paymentService.js';
 import Loader from '../components/Loader.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { toast } from 'react-toastify';
-import { Calendar, User, Mail, Phone, CreditCard, ArrowLeft } from 'lucide-react';
+import { Calendar, User, Mail, Phone, CreditCard, ArrowLeft, Tag, Info, Gift } from 'lucide-react';
 
 const formatImageUrl = (url) => {
   if (!url) return '';
@@ -43,17 +43,44 @@ const Booking = () => {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [availableCoupons, setAvailableCoupons] = useState([]);
 
-  const handleApplyCoupon = async () => {
-    if (!couponCode) return;
+  const totalPrice = room ? room.price * nights : 0;
+
+  useEffect(() => {
+    const fetchCoupons = async () => {
+      try {
+        const res = await bookingService.getCoupons();
+        if (res && res.success) {
+          const now = new Date();
+          const activeCoupons = res.data.filter(c => {
+            const isAct = c.isActive;
+            const notStarted = c.startDate && now < new Date(c.startDate);
+            const expired = c.endDate && now > new Date(c.endDate);
+            const limitReached = c.usageLimit !== null && c.usedCount >= c.usageLimit;
+            return isAct && !notStarted && !expired && !limitReached;
+          });
+          setAvailableCoupons(activeCoupons);
+        }
+      } catch (error) {
+        console.error('Lỗi khi tải mã giảm giá:', error);
+      }
+    };
+    fetchCoupons();
+  }, []);
+
+  const handleApplyCoupon = async (codeToApply) => {
+    const targetCode = typeof codeToApply === 'string' ? codeToApply : couponCode;
+    if (!targetCode) return;
     setValidatingCoupon(true);
     setCouponError('');
     try {
-      const totalPrice = room.price * nights;
-      const res = await bookingService.validateCoupon(couponCode, totalPrice);
+      const calcTotalPrice = room.price * nights;
+      const res = await bookingService.validateCoupon(targetCode, calcTotalPrice);
       if (res && res.success) {
         setAppliedCoupon(res.data);
-        toast.success(`Áp dụng mã giảm giá ${couponCode.toUpperCase()} thành công!`);
+        setCouponCode(targetCode);
+        toast.success(`Áp dụng mã giảm giá ${targetCode.toUpperCase()} thành công!`);
       }
     } catch (error) {
       console.error(error);
@@ -62,6 +89,14 @@ const Booking = () => {
       toast.error(errMsg);
     } finally {
       setValidatingCoupon(false);
+    }
+  };
+
+  const handleToggleCoupon = (code) => {
+    if (appliedCoupon && appliedCoupon.code.toUpperCase() === code.toUpperCase()) {
+      handleRemoveCoupon();
+    } else {
+      handleApplyCoupon(code);
     }
   };
 
@@ -325,6 +360,106 @@ const Booking = () => {
                 <p className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
                   ✓ Đã áp dụng mã {appliedCoupon.code} thành công!
                 </p>
+              )}
+
+              {/* Available Coupons list */}
+              {availableCoupons.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Mã giảm giá khả dụng</span>
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1 select-none">
+                    {availableCoupons.map((coupon) => {
+                      const isEligible = totalPrice >= coupon.minBookingAmount;
+                      const isApplied = appliedCoupon?.code?.toUpperCase() === coupon.code.toUpperCase();
+                      
+                      return (
+                        <div
+                          key={coupon.id}
+                          onClick={() => isEligible && handleToggleCoupon(coupon.code)}
+                          className={`group relative flex items-center justify-between p-2.5 border rounded-xl transition-all duration-200 ${
+                            isApplied
+                              ? 'bg-emerald-50/70 border-emerald-200 shadow-sm'
+                              : isEligible
+                              ? 'bg-brand-50/30 border-brand-100/70 hover:bg-brand-50/80 hover:border-brand-300 hover:shadow-sm cursor-pointer hover:-translate-y-0.5'
+                              : 'bg-slate-50/50 border-slate-100 opacity-60'
+                          }`}
+                        >
+                          {/* Ticket design side border */}
+                          <div className={`absolute top-1/2 -translate-y-1/2 -left-1 w-2 h-4 rounded-r-full border-r ${
+                            isApplied ? 'border-emerald-200 bg-emerald-50' : isEligible ? 'border-brand-200 bg-white' : 'border-slate-200 bg-white'
+                          }`} />
+                          <div className={`absolute top-1/2 -translate-y-1/2 -right-1 w-2 h-4 rounded-l-full border-l ${
+                            isApplied ? 'border-emerald-200 bg-emerald-50' : isEligible ? 'border-brand-200 bg-white' : 'border-slate-200 bg-white'
+                          }`} />
+
+                          <div className="pl-2 space-y-1 pr-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tracking-wider uppercase ${
+                                isApplied
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : isEligible
+                                  ? 'bg-brand-100 text-brand-800'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}>
+                                {coupon.code}
+                              </span>
+                              <span className="text-[11px] font-extrabold text-slate-800">
+                                {coupon.discountType === 'percentage'
+                                  ? `Giảm ${coupon.discountValue}%`
+                                  : `Giảm ${formatCurrency(coupon.discountValue)}`}
+                              </span>
+                            </div>
+                            
+                            <div className="text-[9px] text-slate-500 font-semibold space-y-0.5">
+                              {coupon.minBookingAmount > 0 && (
+                                <p className="flex items-center gap-1">
+                                  <span>Đơn tối thiểu:</span>
+                                  <span className="font-bold text-slate-700">{formatCurrency(coupon.minBookingAmount)}</span>
+                                </p>
+                              )}
+                              {coupon.discountType === 'percentage' && coupon.maxDiscountAmount && (
+                                <p className="flex items-center gap-1">
+                                  <span>Giảm tối đa:</span>
+                                  <span className="font-bold text-slate-700">{formatCurrency(coupon.maxDiscountAmount)}</span>
+                                </p>
+                              )}
+                              {coupon.endDate && (
+                                <p className="text-slate-400">
+                                  HSD: {formatDate(coupon.endDate)}
+                                </p>
+                              )}
+                            </div>
+
+                            {!isEligible && (
+                              <p className="text-[8px] font-bold text-rose-500 flex items-center gap-0.5 mt-0.5">
+                                <Info className="w-2.5 h-2.5 text-rose-500" /> 
+                                Cần thêm {formatCurrency(coupon.minBookingAmount - totalPrice)} để áp dụng
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pr-1 shrink-0">
+                            {isApplied ? (
+                              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-100/40 px-2 py-1 rounded-lg flex items-center gap-0.5 select-none">
+                                Đang chọn
+                              </span>
+                            ) : isEligible ? (
+                              <button
+                                type="button"
+                                className="text-[10px] font-extrabold text-brand-600 bg-brand-50 group-hover:bg-brand-500 group-hover:text-white px-2.5 py-1 rounded-lg border border-brand-200 group-hover:border-transparent transition-all"
+                              >
+                                Chọn
+                              </button>
+                            ) : (
+                              <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-lg">
+                                Khóa
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
 

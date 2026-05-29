@@ -12,6 +12,9 @@ const bookingService = {
   },
   validateCoupon: (code, totalPrice) => {
     return axiosClient.get(`/coupons/validate?code=${code}&totalPrice=${totalPrice}`);
+  },
+  getCoupons: () => {
+    return axiosClient.get('/coupons');
   }
 };
 
